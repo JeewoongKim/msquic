@@ -1,0 +1,142 @@
+
+name: Issue 6033 Parser Cross-Platform Check
+
+on:
+  push:
+    branches:
+      - issue-6033-all-platforms-ci
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install NASM
+        uses: ilammy/setup-nasm@v1.5.2
+
+      - name: Prepare dependencies
+        shell: pwsh
+        run: ./scripts/prepare-machine.ps1 -ForBuild -Tls schannel
+
+      - name: Build
+        shell: pwsh
+        run: |
+          ./scripts/build.ps1 `
+            -Config Debug `
+            -Platform windows `
+            -Arch x64 `
+            -Tls schannel `
+            -DisablePerf `
+            -DynamicCRT `
+            -Generator "Visual Studio 17 2022"
+
+      - name: Run parser tests
+        shell: pwsh
+        run: |
+          $Exe = "./artifacts/bin/windows/x64_Debug_schannel/msquicplatformtest.exe"
+          if (!(Test-Path $Exe)) { throw "Test executable not found" }
+
+          $Output = & $Exe '--gtest_filter=RawDataPathParseTest.*' '--gtest_color=no' 2>&1
+          $Code = $LASTEXITCODE
+          $Output | Out-Host
+
+          if ($Code -ne 0) { throw "Tests failed: $Code" }
+          if (($Output -join "`n") -notmatch '(?m)^\[\s*PASSED\s*\]\s+6 tests?\.') {
+            throw "Expected 6 passing parser tests"
+          }
+
+  linux:
+    name: Linux x64
+    runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/microsoft/msquic/linux-build-xcomp:ubuntu-24.04-cross
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set repository ownership
+        run: chown -R $(id -u):$(id -g) "$PWD"
+
+      - name: Prepare dependencies
+        shell: pwsh
+        run: ./scripts/prepare-machine.ps1 -ForContainerBuild -Tls openssl
+
+      - name: Build
+        shell: pwsh
+        run: |
+          ./scripts/build.ps1 `
+            -Config Debug `
+            -Platform linux `
+            -Arch x64 `
+            -Tls openssl `
+            -DisablePerf
+
+      - name: Run parser tests
+        shell: pwsh
+        run: |
+          $Exe = "./artifacts/bin/linux/x64_Debug_openssl/msquicplatformtest"
+          if (!(Test-Path $Exe)) { throw "Test executable not found" }
+
+          $Output = & $Exe '--gtest_filter=RawDataPathParseTest.*' '--gtest_color=no' 2>&1
+          $Code = $LASTEXITCODE
+          $Output | Out-Host
+
+          if ($Code -ne 0) { throw "Tests failed: $Code" }
+          if (($Output -join "`n") -notmatch '(?m)^\[\s*PASSED\s*\]\s+6 tests?\.') {
+            throw "Expected 6 passing parser tests"
+          }
+
+  macos:
+    name: macOS x64
+    runs-on: macos-15
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Prepare dependencies
+        shell: pwsh
+        run: ./scripts/prepare-machine.ps1 -ForBuild -Tls openssl
+
+      - name: Build
+        shell: pwsh
+        run: |
+          ./scripts/build.ps1 `
+            -Config Debug `
+            -Platform macos `
+            -Arch x64 `
+            -Tls openssl `
+            -DisablePerf
+
+      - name: Run parser tests
+        shell: pwsh
+        run: |
+          $Exe = "./artifacts/bin/macos/x64_Debug_openssl/msquicplatformtest"
+          if (!(Test-Path $Exe)) { throw "Test executable not found" }
+
+          $Output = & $Exe '--gtest_filter=RawDataPathParseTest.*' '--gtest_color=no' 2>&1
+          $Code = $LASTEXITCODE
+          $Output | Out-Host
+
+          if ($Code -ne 0) { throw "Tests failed: $Code" }
+          if (($Output -join "`n") -notmatch '(?m)^\[\s*PASSED\s*\]\s+6 tests?\.') {
+            throw "Expected 6 passing parser tests"
+          }
+
