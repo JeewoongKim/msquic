@@ -9,7 +9,7 @@ Abstract:
 
 --*/
 
-#include "datapath_raw.h"
+#include "datapath_raw_parse.h"
 
 #ifdef QUIC_CLOG
 #include "datapath_raw_parse.c.clog.h"
