@@ -124,3 +124,21 @@ jobs:
             -Arch x64 `
             -Tls openssl `
             -DisablePerf
+
+      - name: Run parser tests
+        shell: pwsh
+        run: |
+          $Exe = "./artifacts/bin/macos/x64_Debug_openssl/msquicplatformtest"
+
+          if (!(Test-Path $Exe)) { throw "Test executable not found" }
+
+          $Output = & $Exe '--gtest_filter=RawDataPathParseTest.*' '--gtest_color=no' 2>&1
+          $Code = $LASTEXITCODE
+
+          $Output | Out-Host
+
+          if ($Code -ne 0) { throw "Tests failed: $Code" }
+
+          if (($Output -join "`n") -notmatch '(?m)^\[\s*PASSED\s*\]\s+6 tests?\.') {
+            throw "Expected 6 passing parser tests"
+          }
